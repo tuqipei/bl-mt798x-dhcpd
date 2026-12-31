@@ -255,6 +255,7 @@ static int glbtn_show_help(void)
 	printf("\n");
 
 	printf("Notes:\n");
+	printf("  - DS100 always checks the hardware reset and mesh keys as a fallback.\n");
 	printf("  - To persist env settings: saveenv\n");
 
 	return CMD_RET_SUCCESS;
@@ -321,6 +322,18 @@ static int do_glbtn(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[
 	gpio_label = env_get("glbtn_gpio");
 
 	memset(keys, 0, sizeof(keys));
+
+	/*
+	 * DS100 hardware fallback follows the known-working 360T7 FIP:
+	 * always check the original reset and mesh buttons (both active-low),
+	 * even when a stale glbtn_key environment variable selects other keys.
+	 * Environment-provided labels/gpios are checked in addition below.
+	 */
+	if (!glbtn_has_label(keys, key_count, "reset"))
+		glbtn_add_key(keys, &key_count, "reset", active_low);
+	if (!glbtn_has_label(keys, key_count, "mesh"))
+		glbtn_add_key(keys, &key_count, "mesh", active_low);
+
 	if (gpio_label) {
 		strncpy(gpio_buf, gpio_label, sizeof(gpio_buf) - 1);
 		gpio_buf[sizeof(gpio_buf) - 1] = '\0';
